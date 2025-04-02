@@ -9,215 +9,145 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ChevronLeft, Calendar, Users, Plus, Trash2, Save } from "lucide-react"
 
-// Mock data for teams
-const mockTeamData: any = {
-  TEAM1: {
-    name: "FC Red Dragons",
-    members: [
-      "Michael Johnson",
-      "Sarah Williams",
-      "David Brown",
-      "Emma Davis",
-      "James Wilson",
-      "Olivia Taylor",
-      "Robert Martinez",
-      "Sophia Anderson",
-    ],
-    assignments: [
-      {
-        id: 1,
-        date: "2025-04-05",
-        time: "19:30",
-        cooks: ["Michael Johnson", "Sarah Williams"],
-      },
-      {
-        id: 2,
-        date: "2025-04-12",
-        time: "19:30",
-        cooks: ["David Brown", "Emma Davis"],
-      },
-      {
-        id: 3,
-        date: "2025-04-19",
-        time: "19:30",
-        cooks: ["James Wilson", "Olivia Taylor"],
-      },
-      {
-        id: 4,
-        date: "2025-04-26",
-        time: "19:30",
-        cooks: ["Robert Martinez", "Sophia Anderson"],
-      },
-    ],
-  },
-  TEAM2: {
-    name: "United Strikers",
-    members: ["Daniel Thomas", "Isabella Garcia", "Matthew Rodriguez", "Ava Martinez", "Andrew Wilson", "Mia Johnson"],
-    assignments: [
-      {
-        id: 1,
-        date: "2025-04-04",
-        time: "18:00",
-        cooks: ["Daniel Thomas", "Isabella Garcia"],
-      },
-      {
-        id: 2,
-        date: "2025-04-11",
-        time: "18:00",
-        cooks: ["Matthew Rodriguez", "Ava Martinez"],
-      },
-      {
-        id: 3,
-        date: "2025-04-18",
-        time: "18:00",
-        cooks: ["Andrew Wilson", "Mia Johnson"],
-      },
-    ],
-  },
-  TEAM3: {
-    name: "Phoenix FC",
-    members: [
-      "Joseph Brown",
-      "Charlotte Smith",
-      "Christopher Davis",
-      "Amelia Wilson",
-      "Thomas Johnson",
-      "Harper Garcia",
-    ],
-    assignments: [
-      {
-        id: 1,
-        date: "2025-04-07",
-        time: "20:00",
-        cooks: ["Joseph Brown", "Charlotte Smith"],
-      },
-      {
-        id: 2,
-        date: "2025-04-14",
-        time: "20:00",
-        cooks: ["Christopher Davis", "Amelia Wilson"],
-      },
-      {
-        id: 3,
-        date: "2025-04-21",
-        time: "20:00",
-        cooks: ["Thomas Johnson", "Harper Garcia"],
-      },
-    ],
-  },
-}
-
-// Update the admin dashboard to also show past events differently
-
-// First, add the isDateInPast function
 const isDateInPast = (dateString: string) => {
   const eventDate = new Date(dateString)
-  eventDate.setHours(23, 59, 59, 999) // End of the day
+  eventDate.setHours(23, 59, 59, 999)
   const today = new Date()
   return eventDate < today
 }
 
 export default function AdminDashboardPage() {
-  const params = useParams()
-  const router = useRouter()
-  const teamCode = params?.teamCode as string
+  const params = useParams();
+  const router = useRouter();
+  const teamCode = params?.teamCode as string;
 
-  const [teamData, setTeamData] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState("assignments")
+  const [teamData, setTeamData] = useState<{ name: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("assignments");
 
-  // State for team members management
-  const [members, setMembers] = useState<string[]>([])
-  const [newMember, setNewMember] = useState("")
+  const [members, setMembers] = useState<string[]>([]);
+  const [newMember, setNewMember] = useState("");
 
-  // State for assignments management
-  const [assignments, setAssignments] = useState<any[]>([])
+  const [assignments, setAssignments] = useState<any[]>([]);
   const [newAssignment, setNewAssignment] = useState({
     date: "",
     time: "",
     cooks: ["", ""],
-  })
+  });
 
   useEffect(() => {
-    // Simulate API call to fetch team data
-    setTimeout(() => {
-      if (teamCode && mockTeamData[teamCode]) {
-        const data = mockTeamData[teamCode]
-        setTeamData(data)
-        setMembers([...data.members])
-        setAssignments([...data.assignments])
-      } else {
-        router.push("/admin")
+    if (!teamCode) return;
+
+    const fetchData = async () => {
+      try {
+        const [teamRes, membersRes, assignmentsRes] = await Promise.all([
+          fetch(`/api/team/${teamCode}`),
+          fetch(`/api/admin/dashboard/${teamCode}/members`),
+          fetch(`/api/admin/dashboard/${teamCode}/assignments`),
+        ]);
+
+        const teamData = await teamRes.json();
+        const memberData = await membersRes.json();
+        const assignmentData = await assignmentsRes.json();
+
+        setTeamData({ name: teamData.name });
+        setMembers(memberData);
+        setAssignments(assignmentData);
+      } catch (err) {
+        console.error("Error loading admin dashboard:", err);
+        router.push("/admin");
+      } finally {
+        setLoading(false);
       }
-      setLoading(false)
-    }, 500)
-  }, [teamCode, router])
+    };
 
-  // Format date to be more readable
-  const formatDate = (dateString: string) => {
-    const options: Intl.DateTimeFormatOptions = { weekday: "long", year: "numeric", month: "long", day: "numeric" }
-    return new Date(dateString).toLocaleDateString("en-US", options)
-  }
+    fetchData();
+  }, [teamCode, router]);
 
-  // Handle adding a new team member
-  const handleAddMember = () => {
-    if (newMember.trim() && !members.includes(newMember.trim())) {
-      setMembers([...members, newMember.trim()])
-      setNewMember("")
+  const handleAddMember = async () => {
+    const trimmed = newMember.trim();
+    if (!trimmed || members.includes(trimmed)) return;
+
+    const res = await fetch(`/api/admin/dashboard/${teamCode}/members`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: trimmed }),
+    });
+
+    if (res.ok) {
+      setMembers([...members, trimmed]);
+      setNewMember("");
     }
-  }
+  };
 
-  // Handle removing a team member
-  const handleRemoveMember = (index: number) => {
-    const updatedMembers = [...members]
-    updatedMembers.splice(index, 1)
-    setMembers(updatedMembers)
-  }
+  const handleRemoveMember = async (index: number) => {
+    const name = members[index];
+    const res = await fetch(`/api/admin/dashboard/${teamCode}/members`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
 
-  // Handle adding a new assignment
-  const handleAddAssignment = () => {
-    if (newAssignment.date && newAssignment.time && newAssignment.cooks[0] && newAssignment.cooks[1]) {
-      const newId = assignments.length > 0 ? Math.max(...assignments.map((a) => a.id)) + 1 : 1
-
-      setAssignments([
-        ...assignments,
-        {
-          id: newId,
-          date: newAssignment.date,
-          time: newAssignment.time,
-          cooks: [newAssignment.cooks[0], newAssignment.cooks[1]],
-        },
-      ])
-
-      setNewAssignment({
-        date: "",
-        time: "",
-        cooks: ["", ""],
-      })
+    const data = await res.json();
+    if (data.success) {
+      const updatedMembers = [...members];
+      updatedMembers.splice(index, 1);
+      setMembers(updatedMembers);
     }
-  }
+  };
 
-  // Handle removing an assignment
-  const handleRemoveAssignment = (id: number) => {
-    setAssignments(assignments.filter((assignment) => assignment.id !== id))
-  }
+  const handleAddAssignment = async () => {
+    const { date, time, cooks } = newAssignment;
+    if (!date || !time || !cooks[0] || !cooks[1]) return;
 
-  // Handle updating cook selection
+    const res = await fetch(`/api/admin/dashboard/${teamCode}/assignments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ match_date: date, match_time: time, cooks }),
+    });
+
+    if (res.ok) {
+      const newEntry = await res.json();
+      setAssignments([...assignments, newEntry]);
+      setNewAssignment({ date: "", time: "", cooks: ["", ""] });
+    }
+  };
+
+  const handleRemoveAssignment = async (id: number) => {
+    const res = await fetch(`/api/admin/dashboard/${teamCode}/assignments`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      setAssignments(assignments.filter((assignment) => assignment.id !== id));
+    }
+  };
+
   const handleCookChange = (index: number, value: string) => {
-    const updatedCooks = [...newAssignment.cooks]
-    updatedCooks[index] = value
-    setNewAssignment({
-      ...newAssignment,
-      cooks: updatedCooks,
-    })
-  }
+    const updatedCooks = [...newAssignment.cooks];
+    updatedCooks[index] = value;
+    setNewAssignment({ ...newAssignment, cooks: updatedCooks });
+  };
+
+  const formatDate = (dateString: string) => {
+    const options: Intl.DateTimeFormatOptions = {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    };
+    return new Date(dateString).toLocaleDateString("en-US", options);
+  };
 
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-black">
         <div className="text-red-500 text-xl">Loading...</div>
       </div>
-    )
+    );
   }
 
   return (
@@ -319,7 +249,7 @@ export default function AdminDashboardPage() {
                 <p className="text-zinc-500 text-center py-4">No assignments yet. Add your first one above.</p>
               ) : (
                 assignments.map((assignment) => {
-                  const isPast = isDateInPast(assignment.date)
+                  const isPast = isDateInPast(assignment.match_date)
 
                   return (
                     <Card key={assignment.id} className={`bg-zinc-900 border-zinc-800 ${isPast ? "opacity-75" : ""}`}>
@@ -327,14 +257,14 @@ export default function AdminDashboardPage() {
                         <CardTitle className="flex justify-between items-center">
                           <div className={`flex items-center ${isPast ? "text-zinc-500" : "text-red-500"}`}>
                             <Calendar className="mr-2 h-5 w-5" />
-                            {assignment.date ? formatDate(assignment.date) : "Date not set"}
+                            {assignment.match_date ? formatDate(assignment.match_date) : "Date not set"}
                             {isPast && (
                               <span className="ml-2 text-xs bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded-full">
                                 Past
                               </span>
                             )}
                           </div>
-                          <div className="text-zinc-400 text-sm">{assignment.time}</div>
+                          <div className="text-zinc-400 text-sm">{assignment.match_time}</div>
                         </CardTitle>
                       </CardHeader>
                       <CardContent>

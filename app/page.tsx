@@ -13,9 +13,6 @@ export default function LandingPage() {
   const [error, setError] = useState("")
   const router = useRouter()
 
-  // Mock team codes for demonstration
-  const validTeamCodes = ["TEAM1", "TEAM2", "TEAM3"]
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -24,11 +21,7 @@ export default function LandingPage() {
       return
     }
 
-    if (validTeamCodes.includes(teamCode.toUpperCase())) {
-      router.push(`/team/${teamCode.toUpperCase()}`)
-    } else {
-      setError("Invalid team code. Please try again.")
-    }
+    router.push(`/team/${teamCode}`)
   }
 
   return (

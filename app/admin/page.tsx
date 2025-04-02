@@ -16,27 +16,24 @@ export default function AdminLoginPage() {
   const [error, setError] = useState("")
   const router = useRouter()
 
-  // Mock admin credentials for demonstration
-  const validAdminCredentials = [
-    { teamCode: "TEAM1", password: "admin1" },
-    { teamCode: "TEAM2", password: "admin2" },
-    { teamCode: "TEAM3", password: "admin3" },
-  ]
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
 
     if (!teamCode.trim() || !password.trim()) {
-      setError("Please enter both team code and password")
-      return
+      setError("Please enter both team code and password");
+      return;
     }
 
-    const isValid = validAdminCredentials.some(
-      (cred) => cred.teamCode === teamCode.toUpperCase() && cred.password === password,
-    )
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teamCode, password }),
+    });
 
-    if (isValid) {
-      router.push(`/admin/dashboard/${teamCode.toUpperCase()}`)
+    const data = await res.json();
+
+    if (data.success) {
+      router.push(`/admin/dashboard/${teamCode}`)
     } else {
       setError("Invalid credentials. Please try again.")
     }
